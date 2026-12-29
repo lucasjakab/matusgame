@@ -44,6 +44,7 @@ CARS:[ // speed = top speed, acc = acceleration, susp = stiffness, weight = land
 {file:'./car1.glb',name:'Honda Civic',rotationY:R,speed:24,acc:17,susp:1,weight:1,color:'#d9472b'},
 {file:'./car2.glb',name:'Beetle 1968',rotationY:R,speed:21,acc:15,susp:.8,weight:.85,color:'#3a9bd9'},
 {file:'./car3.glb',name:'BMW Most Wanted',rotationY:R,speed:27,acc:18,susp:1.15,weight:1.05,color:'#8a5cd6'},
+{file:'./car4.glb',name:'Car 4 (placeholder)',rotationY:R,speed:31,acc:21,susp:1.25,weight:1.02,color:'#3fa36b'},
 {file:'./car5.glb',name:'Cayman S',rotationY:R,speed:29,acc:19,susp:1.2,weight:.95,color:'#e0a020'},
 {file:'./car6.glb',name:'911 Targa',rotationY:R,speed:30,acc:21,susp:1.1,weight:1,color:'#d94f8a'},
 {file:'./car7.glb',name:'Viper ACR',rotationY:R,speed:33,acc:23,susp:1.3,weight:1.1,color:'#c22'}]};
@@ -198,18 +199,21 @@ function tone(f0,f1,dur,type='sine',vol=.2,at=0){if(!ac)return;const o=ac.create
 function whoosh(dur,f0,f1,vol){if(!ac)return;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime;s.buffer=noise;f.type='bandpass';f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f).connect(g).connect(master);s.start();s.stop(t+dur)}
 
 // ---- cars ----
-const loader=new GLTFLoader(),cache=[];let sel=0,car=null,S,state='garage',loading=false;
+const loader=new GLTFLoader(),cache=[];let sel=0,car=null,S,state='garage',loading=false,lastGood=-1,lastHolder=null;
 const rig=new THREE.Group();scene.add(rig);let spin=0;
 function load(i){return cache[i]??=loader.loadAsync(TUNE.CARS[i].file,e=>{if(i===sel)$('load').textContent='Loading '+TUNE.CARS[i].name+' '+(e.total?Math.round(e.loaded/e.total*100)+'%':'')}).then(gl=>{const m=gl.scene,w=new THREE.Group();w.add(m);w.rotation.y=TUNE.CARS[i].rotationY;const holder=new THREE.Group();holder.add(w);
 let b=new THREE.Box3().setFromObject(holder);holder.scale.setScalar(4.4/b.getSize(new THREE.Vector3()).x);b.setFromObject(holder);const c=b.getCenter(new THREE.Vector3()),size=b.getSize(new THREE.Vector3());holder.position.set(-c.x,-b.min.y-.8,-c.z);
 m.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;for(const x of[].concat(o.material)){if(!x.isMeshStandardMaterial)continue;x.envMap=env;x.envMapIntensity=1.25;x.metalness=Math.min(x.metalness,.55);x.roughness=Math.max(x.roughness,.25);const c=x.color;if(x.map)c.multiplyScalar(1.15);else if(c.r+c.g+c.b<.15&&!x.transparent)c.addScalar(.025);x.needsUpdate=true}});console.log(TUNE.CARS[i].name,'size',size);return holder}).catch(e=>{cache[i]=undefined;throw e})}
-async function pick(i){sel=(i+TUNE.CARS.length)%TUNE.CARS.length;const mine=sel;[...$('cards').children].forEach((c,k)=>c.classList.toggle('on',k===sel));$('cards').children[sel].scrollIntoView({inline:'center',block:'nearest'});loading=true;$('load').style.display='grid';
-try{const h=await load(mine);if(mine!==sel)return;rig.clear();spin=0;rig.rotation.set(0,0,0);rig.add(h);car=TUNE.CARS[mine];const w=h.children[0];w.rotation.set(0,car.rotationY,0);w.position.set(0,0,0);if(S)S.w=0;loading=false;$('load').style.display='none'}catch(e){console.error(e);if(mine===sel){$('load').textContent='Could not load '+TUNE.CARS[mine].file+'. Check the file name and run through Live Server. Tap to close.';car=null;rig.clear()}}}
+function markCard(){[...$('cards').children].forEach((c,k)=>c.classList.toggle('on',k===sel));$('cards').children[sel].scrollIntoView({inline:'center',block:'nearest'})}
+async function pick(i){sel=(i+TUNE.CARS.length)%TUNE.CARS.length;const mine=sel;markCard();loading=true;$('load').textContent='Loading '+TUNE.CARS[sel].name; $('load').style.display='grid';
+try{const h=await load(mine);if(mine!==sel)return;rig.clear();spin=0;rig.rotation.set(0,0,0);rig.add(h);car=TUNE.CARS[mine];lastGood=mine;lastHolder=h;const w=h.children[0];w.rotation.set(0,car.rotationY,0);w.position.set(0,0,0);if(S)S.w=0;loading=false;$('load').style.display='none'}catch(e){console.error(e);if(mine!==sel)return;loading=false;
+if(lastHolder){sel=lastGood;car=TUNE.CARS[sel];markCard();rig.clear();rig.add(lastHolder);toast('Could not load '+TUNE.CARS[mine].name+' — keeping '+car.name);$('load').style.display='none'}
+else{car=null;rig.clear();$('load').textContent='Could not load '+TUNE.CARS[mine].file+'. Pick another car.'}}}
 $('load').onclick=()=>$('load').style.display='none';
 TUNE.CARS.forEach((c,i)=>{const b=document.createElement('button');b.className='card';const bar=(n,v)=>`${n}<div class="bar"><i style="width:${v*100}%"></i></div>`;b.innerHTML=`<b style="background:${c.color}">${i+1}</b>${c.name}<br>${bar('Speed',c.speed/34)}${bar('Acceleration',c.acc/24)}${bar('Suspension',c.susp/1.35)}`;b.onclick=()=>pick(i);$('cards').append(b)});
 
 const texLoader=new THREE.TextureLoader();
-function loadPic(n,k=0){const url=['.jpg','.jpg.JPEG','.JPEG','.jpeg','.JPG'].map(e=>'./sky'+n+e);return new Promise(done=>texLoader.load(url[k],t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();console.log('Sky image loaded:',url[k]);done({a:t.image.width/t.image.height,m:new THREE.MeshBasicMaterial({map:t,transparent:true,fog:false,depthWrite:false})})},undefined,e=>{console.error('onError: could not load '+url[k],e);done(k<url.length-1?loadPic(n,k+1):null)}))}
+function loadPic(n){const url='./sky'+n+'.jpg';return new Promise(done=>texLoader.load(url,t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();done({a:t.image.width/t.image.height,m:new THREE.MeshBasicMaterial({map:t,transparent:true,fog:false,depthWrite:false})})},undefined,e=>{console.error('onError: could not load '+url,e);done(null)}))}
 const pics=Array.from({length:10},(_,i)=>loadPic(i+1));
 const dogModel=loader.loadAsync('./dog.glb').then(gl=>{const m=gl.scene,h=new THREE.Group(),out=new THREE.Group();h.add(m);const b=new THREE.Box3().setFromObject(h),c=b.getCenter(new THREE.Vector3()),k=2.3/(b.max.y-b.min.y);h.scale.setScalar(k);h.position.set(-c.x*k,-b.min.y*k,-c.z*k);m.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});out.add(h);return out}).catch(e=>console.warn('dog.glb failed',e));
 function dog(){const g=new THREE.Group();dogModel.then(d=>d&&g.add(d.clone()));return g}
@@ -223,6 +227,7 @@ let bag=[],seen={};
 function nextPic(){if(!bag.length){bag=[0,1,2,3,4,5,6,7,8,9];for(let i=9;i>0;i--){const j=Math.random()*(i+1)|0;[bag[i],bag[j]]=[bag[j],bag[i]]}}return bag.pop()}
 function showPic(m){m.userData.done=true;pics[seen[m.userData.slot]??=nextPic()].then(p=>{if(!p)return;m.material=p.m;const w=Math.min(5,5*p.a)*(m.userData.big?2.5:1.5);m.scale.set(w,w/p.a,1);m.visible=true})}
 const points=()=>S.bonus+(mode==='distance'?Math.floor(S.dist):0);
+let last=performance.now(),acc=0,fov=38,dist=27,T=0;const cam=new THREE.Vector3(8,10,27),P={x:0,y:0,a:0},mod=(v,m)=>(v%m+m)%m;
 function reset(){seen={};pool0=190+Math.random()*100;seed=Math.random()*999;spin=0;rig.rotation.set(0,0,0);paintSky();for(const i of [...chunks.keys()])drop(i);stream(0);S={x:0,y:H(0)+.82,vx:0,vy:0,a:0,w:0,fuel:100,meter:0,boost:0,bonus:0,dist:0,air:0,spin:0,still:0,shake:0,punch:0,combo:0,drunk:0,next:1000};acc=0;Object.assign(P,{x:0,y:S.y,a:0});parts.forEach(p=>{p.life=0;p.s.visible=false})}
 function setState(s){state=document.body.dataset.s=s;keys.gas=keys.brake=false;if(s!=='play'){$('toast').textContent='';engG?.gain.setTargetAtTime(0,ac.currentTime,.05)}}
 function start(){if(!car||loading)return;audio();reset();rig.rotation.set(0,0,0);setState('play')}
@@ -258,7 +263,6 @@ S.still=S.fuel<=0&&Math.hypot(S.vx,S.vy)<.8&&!S.boost?S.still+dt:0;if(S.still>1.
 
 function hud(){$('stats').innerHTML=`<span style="color:#ffb52e">Matus Racing · ${mode==='trick'?'Trick':'Distance'}</span><br>Distance ${Math.floor(S.dist)} m<br>Score ${points()}<br>Best ${best}`;$('fuel').style.cssText=`width:${S.fuel}%;background:${S.fuel<25?'#ff4a2c':'#ffc62e'}`;
 $('boost').style.cssText=S.boost?`width:${S.boost/TUNE.boostTime*100}%;background:#35d4ff;box-shadow:0 0 14px #35d4ff`:`width:${S.meter}%;background:#f4841f`;$('bl').textContent=S.boost?'Boost '+S.boost.toFixed(1)+' s':'Boost';$('low').textContent=S.fuel<25&&performance.now()%600<400?'Low fuel!':''}
-let last=performance.now(),acc=0,fov=38,dist=27,T=0;const cam=new THREE.Vector3(8,10,27),P={x:0,y:0,a:0},mod=(v,m)=>(v%m+m)%m;
 renderer.setAnimationLoop(now=>{const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;T+=dt;let lx,ly;const b=state==='play'&&S.boost>0;
 if(state==='play'){acc+=dt;while(acc>=1/120&&state==='play'){P.x=S.x;P.y=S.y;P.a=S.a;step(1/120);acc-=1/120}hud();if(ac){const sp=Math.abs(S.vx);eng.frequency.setTargetAtTime(45+(sp%11)*5+sp*2.5+(keys.gas?20:0),ac.currentTime,.05);engG.gain.setTargetAtTime(state==='play'&&S.fuel>0?(keys.gas?.12:.06):0,ac.currentTime,.1)}}
 if(state==='over'&&S.sunk!==undefined&&S.y>S.sunk-1.6)S.y-=dt*1.4;
