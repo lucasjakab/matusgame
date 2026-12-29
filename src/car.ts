@@ -120,8 +120,10 @@ export class CarGarage {
   }
 
   private markCard(): void {
-    [...$('cards').children].forEach((c, k) => c.classList.toggle('on', k === this.sel));
-    ($('cards').children[this.sel] as HTMLElement).scrollIntoView({ inline: 'center', block: 'nearest' });
+    const cards = $('cards');
+    [...cards.children].forEach((c, k) => c.classList.toggle('on', k === this.sel));
+    const card = cards.children[this.sel] as HTMLElement;
+    cards.scrollLeft = card.offsetLeft - cards.offsetLeft - (cards.clientWidth - card.offsetWidth) / 2;
   }
 
   async pick(i: number): Promise<void> {
