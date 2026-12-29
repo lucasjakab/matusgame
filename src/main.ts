@@ -45,12 +45,18 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, 1, .1, 600);
 const fx = $<HTMLCanvasElement>('fx');
 const g2 = fx.getContext('2d')!;
+let fw = innerWidth, fh = innerHeight, fxDrawn = false;
 const resize = (): void => {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  fx.width = innerWidth;
-  fx.height = innerHeight;
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  fw = innerWidth;
+  fh = innerHeight;
+  fx.width = Math.round(fw * dpr);
+  fx.height = Math.round(fh * dpr);
+  g2.setTransform(dpr, 0, 0, dpr, 0, 0);
+  fxDrawn = true;
 };
 addEventListener('resize', resize);
 resize();
@@ -326,13 +332,17 @@ renderer.setAnimationLoop(now => {
     puff(x, world.H(x) + .1, Math.random() * 5 - 2.5, 0, .6, '#bfe8ff', .35, .22, true);
   }
 
-  g2.clearRect(0, 0, fx.width, fx.height);
+  if (fxDrawn) {
+    g2.clearRect(0, 0, fw, fh);
+    fxDrawn = false;
+  }
   if (b) {
+    fxDrawn = true;
     g2.strokeStyle = '#fff8';
     g2.lineWidth = 2;
     for (let i = 0; i < 30; i++) {
-      const x = Math.random() * fx.width;
-      const y = Math.random() < .5 ? Math.random() * fx.height * .3 : fx.height * (.7 + Math.random() * .3);
+      const x = Math.random() * fw;
+      const y = Math.random() < .5 ? Math.random() * fh * .3 : fh * (.7 + Math.random() * .3);
       g2.beginPath();
       g2.moveTo(x, y);
       g2.lineTo(x + 60 + Math.random() * 140, y);
@@ -348,7 +358,21 @@ renderer.setAnimationLoop(now => {
   camera.rotateY(Math.sin(T * 1.1) * .03 * da);
   camera.fov += Math.sin(T * 3) * 4 * da;
   camera.updateProjectionMatrix();
-  renderer.domElement.style.filter = da > .02 ? `blur(${da * (1 + Math.sin(T * 2.7)) * .9}px) saturate(${1 + da * .5})` : '';
+  if (da > .02) {
+    fxDrawn = true;
+    g2.save();
+    g2.globalAlpha = da * .16 * (1 + Math.sin(T * 2.7));
+    g2.fillStyle = '#ffa040';
+    g2.fillRect(0, 0, fw, fh);
+    g2.globalAlpha = da * .55;
+    const r0 = Math.min(fw, fh) * .28, r1 = Math.hypot(fw, fh) * .6;
+    const rg = g2.createRadialGradient(fw / 2, fh / 2, r0, fw / 2, fh / 2, r1);
+    rg.addColorStop(0, 'rgba(20,0,35,0)');
+    rg.addColorStop(1, 'rgba(20,0,35,1)');
+    g2.fillStyle = rg;
+    g2.fillRect(0, 0, fw, fh);
+    g2.restore();
+  }
   $('hud').style.transform = da > .02 ? `translate(${Math.sin(T * 1.8) * 9 * da}px,${Math.cos(T * 2.3) * 6 * da}px) rotate(${Math.sin(T * 2) * 3 * da}deg)` : '';
 
   renderer.render(scene, camera);
@@ -359,8 +383,9 @@ renderer.setAnimationLoop(now => {
         if (!it.ring || !it.o.visible || it.x < X - 5 || it.x > X + 110) continue;
         const v = it.o.position.clone().project(camera);
         if (v.y < 1) continue;
-        const x = Math.max(30, Math.min(fx.width - 30, (v.x + 1) / 2 * fx.width));
-        const y = Math.min(180, fx.height * .25);
+        const x = Math.max(30, Math.min(fw - 30, (v.x + 1) / 2 * fw));
+        const y = Math.min(180, fh * .25);
+        fxDrawn = true;
         g2.strokeStyle = '#ffd22e';
         g2.lineWidth = 4;
         g2.beginPath();

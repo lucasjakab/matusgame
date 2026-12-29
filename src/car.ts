@@ -4,6 +4,24 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { CARS, TUNE, type CarSpec } from './config';
 import { $, toast, showLoading, hideLoading, setLoadingText } from './ui';
 
+function disposeHolder(holder: THREE.Group, keep?: THREE.Texture): void {
+  const textures = new Set<THREE.Texture>();
+  const materials = new Set<THREE.Material>();
+  holder.traverse(o => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    m.geometry.dispose();
+    for (const mat of ([] as THREE.Material[]).concat(m.material)) materials.add(mat);
+  });
+  for (const mat of materials) {
+    for (const v of Object.values(mat)) {
+      if (v instanceof THREE.Texture && v !== keep) textures.add(v);
+    }
+    mat.dispose();
+  }
+  for (const t of textures) t.dispose();
+}
+
 export class CarGarage {
   readonly rig = new THREE.Group();
   sel = 0;
@@ -13,6 +31,7 @@ export class CarGarage {
 
   private lastGood = -1;
   private lastHolder: THREE.Group | null = null;
+  private activeHolder: THREE.Group | null = null;
   private readonly cache: (Promise<THREE.Group> | undefined)[] = [];
   private readonly loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   private readonly dogModel: Promise<THREE.Group | null>;
@@ -114,6 +133,7 @@ export class CarGarage {
     try {
       const h = await this.load(mine);
       if (mine !== this.sel) return;
+      if (this.activeHolder && this.activeHolder !== h) disposeHolder(this.activeHolder, this.envMap);
       this.rig.clear();
       this.spin = 0;
       this.rig.rotation.set(0, 0, 0);
@@ -121,6 +141,7 @@ export class CarGarage {
       this.car = CARS[mine];
       this.lastGood = mine;
       this.lastHolder = h;
+      this.activeHolder = h;
       const w = h.children[0];
       w.rotation.set(0, this.car.rotationY, 0);
       w.position.set(0, 0, 0);
