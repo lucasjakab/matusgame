@@ -64,7 +64,7 @@ export class Scenery {
   private readonly leaves: THREE.InstancedMesh;
   private readonly rim: THREE.DirectionalLight;
 
-  private pics: Promise<{ a: number; m: THREE.MeshBasicMaterial } | null>[];
+  private pics: (Promise<{ a: number; m: THREE.MeshBasicMaterial } | null> | undefined)[] = [];
   private bag: number[] = [];
   private seen: Record<number, number> = {};
 
@@ -220,12 +220,15 @@ gl_FragColor=vec4(c,1.);
     this.leaves.frustumCulled = false;
     scene.add(this.leaves);
 
-    this.pics = Array.from({ length: 10 }, (_, i) => this.loadPic(i + 1));
     this.applyBiome(windBiome, biome);
   }
 
+  private pic(n: number): Promise<{ a: number; m: THREE.MeshBasicMaterial } | null> {
+    return this.pics[n] ??= this.loadPic(n + 1);
+  }
+
   private loadPic(n: number): Promise<{ a: number; m: THREE.MeshBasicMaterial } | null> {
-    const url = './sky' + n + '.jpg';
+    const url = './sky' + n + '.webp';
     return new Promise(done => {
       new THREE.TextureLoader().load(url, t => {
         t.colorSpace = THREE.SRGBColorSpace;
@@ -252,7 +255,7 @@ gl_FragColor=vec4(c,1.);
   private showPic(m: THREE.Mesh): void {
     m.userData.done = true;
     const idx = this.seen[m.userData.slot] ??= this.nextPic();
-    this.pics[idx].then(p => {
+    this.pic(idx).then(p => {
       if (!p) return;
       m.material = p.m;
       const w = Math.min(5, 5 * p.a) * (m.userData.big ? 2.5 : 1.5);

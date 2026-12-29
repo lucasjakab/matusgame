@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { CARS, TUNE, type CarSpec } from './config';
 import { $, toast, showLoading, hideLoading, setLoadingText } from './ui';
 
@@ -13,7 +14,7 @@ export class CarGarage {
   private lastGood = -1;
   private lastHolder: THREE.Group | null = null;
   private readonly cache: (Promise<THREE.Group> | undefined)[] = [];
-  private readonly loader = new GLTFLoader();
+  private readonly loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   private readonly dogModel: Promise<THREE.Group | null>;
 
   constructor(
