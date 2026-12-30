@@ -166,7 +166,6 @@ function start(): void {
 function boost(): void {
   const S = player!;
   S.boost = TUNE.boostTime;
-  S.meter = 0;
   toast('BOOST!');
   sound.whoosh(3, 200, 3000, .6);
   sound.tone(90, 500, .7, 'sawtooth', .2);
@@ -266,7 +265,7 @@ renderer.setAnimationLoop(now => {
     }
     renderHud({
       mode, dist: S.dist, score: points(), best, fuel: S.fuel, boost: S.boost,
-      boostTime: TUNE.boostTime, meter: S.meter, low: S.fuel < 25 && performance.now() % 600 < 400,
+      boostTime: TUNE.boostTime, low: S.fuel < 25 && performance.now() % 600 < 400,
     });
     sound.updateEngine(Math.abs(S.vx), keys.gas, state === 'play', S.fuel > 0);
   }

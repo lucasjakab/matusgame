@@ -11,7 +11,6 @@ export interface Player {
   a: number;
   w: number;
   fuel: number;
-  meter: number;
   boost: number;
   bonus: number;
   dist: number;
@@ -29,7 +28,7 @@ export interface Player {
 
 export function createPlayer(y: number): Player {
   return {
-    x: 0, y, vx: 0, vy: 0, a: 0, w: 0, fuel: 100, meter: 0, boost: 0, bonus: 0,
+    x: 0, y, vx: 0, vy: 0, a: 0, w: 0, fuel: 100, boost: 0, bonus: 0,
     dist: 0, air: 0, spin: 0, still: 0, shake: 0, punch: 0, combo: 0, drunk: 0,
     next: 1000, daze: 0,
   };

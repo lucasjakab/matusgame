@@ -40,7 +40,6 @@ export interface HudData {
   fuel: number;
   boost: number;
   boostTime: number;
-  meter: number;
   low: boolean;
 }
 
@@ -71,7 +70,7 @@ export function renderHud(d: HudData): void {
   if (hudCache.fuel !== fuelCss) { el.fuel.style.cssText = fuelCss; hudCache.fuel = fuelCss; }
   const boostCss = d.boost
     ? `width:${(d.boost / d.boostTime * 100).toFixed(1)}%;background:#35d4ff;box-shadow:0 0 14px #35d4ff`
-    : `width:${d.meter.toFixed(1)}%;background:#f4841f`;
+    : 'width:0';
   if (hudCache.boost !== boostCss) { el.boost.style.cssText = boostCss; hudCache.boost = boostCss; }
   const blText = d.boost ? 'Boost ' + d.boost.toFixed(1) + ' s' : 'Boost';
   if (hudCache.bl !== blText) { el.bl.textContent = blText; hudCache.bl = blText; }
