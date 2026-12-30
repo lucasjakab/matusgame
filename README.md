@@ -83,7 +83,8 @@ tsconfig.json           TypeScript configuration
   - `TUNE`: gravity, suspension spring/damping, boost strength and duration, fuel drain, milestone values, air control, fog and exposure.
   - `CARS`: per-car `speed`, `acc`, `susp`, `weight`, badge colour and model rotation.
   - `BIOMES` / `SKIES`: biome colours, sky palettes and tree/grass palettes.
-- `src/terrain.ts`: terrain height functions (`H0`, `H`), pool placement, ramp/log shapes, item spacing, and chunk decoration density.
+- `src/heights.ts`: terrain height functions (`H0`, `H`), pool placement and ramp/log shapes.
+- `src/terrain.ts`: item spacing and chunk decoration density.
 - `src/scenery.ts`: sky shader, clouds, distant ridges, backdrop buildings and trees.
 
 The placeholder seventh car uses `public/car4.glb` with placeholder name and stats (`speed: 31`, `acc: 21`, `susp: 1.25`, `weight: 1.02`). Rename and retune it once its model is identified.
@@ -91,7 +92,7 @@ The placeholder seventh car uses `public/car4.glb` with placeholder name and sta
 ## Assets
 
 - Car and dog models are in `public/*.glb` (glTF binary).
-- Sky photos are in `public/sky*.jpg`.
+- Sky photos are in `public/sky*.webp`.
 - Fonts: [Lilita One](https://fonts.google.com/specimen/Lilita+One) via Google Fonts.
 - Three.js is licensed under the MIT License.
 
