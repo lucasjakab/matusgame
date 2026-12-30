@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TUNE, type Biome, type CarSpec, type GameMode } from './config';
 import type { World } from './terrain';
 import type { AudioEngine } from './audio';
+import { pickOf } from './util';
 
 export interface Player {
   x: number;
@@ -54,8 +55,6 @@ export interface PhysicsDeps {
   onToast(text: string): void;
   onEnd(reason: string): void;
 }
-
-const pickOf = <T>(a: T[]): T => a[Math.random() * a.length | 0];
 
 export function stepPhysics(dt: number, S: Player, d: PhysicsDeps): void {
   const { world, car, biome: B, keys, sound, puff } = d;

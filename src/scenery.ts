@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { R, SKIES, type Biome, type BiomeKey } from './config';
 import type { Chunk } from './terrain';
+import { canvasTexture, mat, mod, pickOf, rand } from './util';
 
 interface Cloud {
   m: THREE.Mesh;
@@ -11,15 +12,6 @@ interface Cloud {
 }
 
 const RIDGE = [[-28, -11, 7], [-52, -11, 12], [-82, -10, 22], [-115, -8, 36]];
-
-const mod = (v: number, m: number): number => (v % m + m) % m;
-const pickOf = <T>(a: T[]): T => a[Math.random() * a.length | 0];
-const rand = (n: number): number => {
-  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return s - Math.floor(s);
-};
-const mat = (o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial =>
-  new THREE.MeshStandardMaterial({ roughness: .95, ...o });
 
 export interface SceneryFrame {
   T: number;
@@ -79,20 +71,8 @@ export class Scenery {
   ) {
     this.biomeKey = windBiome;
     this.B = biome;
-    const tex = (w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, repeat = true): THREE.CanvasTexture => {
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      draw(c.getContext('2d')!, w, h);
-      const t = new THREE.CanvasTexture(c);
-      t.colorSpace = THREE.SRGBColorSpace;
-      if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.anisotropy = maxAniso;
-      return t;
-    };
-
     this.clouds = ([[-130, .55, .002], [-121, .25, .0035]] as [number, number, number][]).map(([z, f, v]) => {
-      const t = tex(1024, 256, (g, w) => {
+      const t = canvasTexture(1024, 256, maxAniso, (g, w) => {
         for (let i = 0; i < 24; i++) {
           const x = Math.random() * w, y = 70 + Math.random() * 120;
           for (let p = 0; p < 20; p++) {
@@ -123,7 +103,7 @@ export class Scenery {
 
     this.vortex = new THREE.Mesh(new THREE.PlaneGeometry(130, 130), new THREE.MeshBasicMaterial({
       transparent: true, fog: false, depthWrite: false,
-      map: tex(1024, 1024, g => {
+      map: canvasTexture(1024, 1024, maxAniso, g => {
         for (let k = 0; k < 5; k++) {
           for (let i = 0; i < 90; i++) {
             const t = i / 90, q = k * 1.257 + t * 4.5;
