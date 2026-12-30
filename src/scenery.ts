@@ -131,7 +131,7 @@ export class Scenery {
       fragmentShader: `uniform float t,cx,asp;uniform vec3 top,mid,low,glow;uniform vec2 sunP;varying vec2 v;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
-float fbm(vec2 p){float s=0.,a=.5;for(int k=0;k<5;k++){s+=a*n(p);p*=2.03;a*=.5;}return s;}
+float fbm(vec2 p){float s=0.,a=.5;for(int k=0;k<3;k++){s+=a*n(p);p*=2.03;a*=.5;}return s;}
 void main(){vec3 c=mix(low,mid,smoothstep(.15,.55,v.y));c=mix(c,top,smoothstep(.55,1.,v.y));
 float d=length((v-sunP)*vec2(asp,1.));c+=glow*(exp(-d*5.)*.3+exp(-d*16.)*.4);c=mix(c,vec3(1.),smoothstep(.04,.032,d));
 for(int k=0;k<2;k++){float z=float(k);vec2 p=vec2(v.x*asp*(2.5+z*2.)+t*(.015+z*.02)+cx*(.002+z*.003),v.y*(7.+z*4.));

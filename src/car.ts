@@ -109,6 +109,14 @@ export class CarGarage {
           const color = std.color;
           if (std.map) color.multiplyScalar(1.15);
           else if (color.r + color.g + color.b < .15 && !std.transparent) color.addScalar(.025);
+          // Transmission makes three.js render the scene a second time; plain alpha glass is far cheaper.
+          const glass = std as THREE.MeshPhysicalMaterial;
+          if (glass.transmission > 0) {
+            glass.transmission = 0;
+            glass.transparent = true;
+            glass.opacity = .4;
+            glass.depthWrite = false;
+          }
           std.needsUpdate = true;
         }
       });

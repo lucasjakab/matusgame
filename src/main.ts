@@ -37,7 +37,7 @@ try {
 
 // ---- renderer / scene ----
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = TUNE.exposure;
 renderer.shadowMap.enabled = true;
