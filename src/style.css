@@ -15,7 +15,7 @@ body[data-s=garage] #garage,body[data-s=pause] #pause,body[data-s=over] #over{di
 body[data-s=play] #ctl{display:block}
 #ctl button{position:fixed;touch-action:none}#brake,#gas{bottom:calc(18px + env(safe-area-inset-bottom));width:120px;height:90px;font-size:24px}
 #brake{left:18px;background:#c43d2f}#gas{right:18px;background:#4c9a2a}#pb{right:14px;top:12px}#mute{position:fixed;right:110px;top:12px;z-index:4;padding:10px}
-#menu{position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:4;padding:10px}body[data-s=garage] #menu{display:none}
+#menu{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));z-index:4;padding:10px}body[data-s=garage] #menu{display:none}
 #toast{position:fixed;top:22%;width:100%;text-align:center;font-size:34px;color:#ffd93b;pointer-events:none}
 #load{position:fixed;inset:0;display:none;place-items:center;background:#14240fbb;font-size:28px;z-index:5;text-align:center;padding:20px}
 [data-b],[data-o],[data-m]{background:#456;padding:6px 14px}[data-b].on,[data-o].on,[data-m].on{background:#2f9e44;border-color:#fff}
