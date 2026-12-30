@@ -63,15 +63,22 @@ The game is fully static, so GitHub Pages can host it directly.
 index.html              Page markup and UI screens
 public/                 Static assets copied as-is (cars, dog, sky photos)
 src/
-  main.ts               Entry point: renderer, game loop, state and input
+  main.ts               Entry point: renderer, game loop and state
   config.ts             Tuning constants, car list, biomes, sky palettes
-  terrain.ts            Procedural terrain, chunk streaming, world items
+  input.ts              Keyboard, focus and pedal controls
+  camera.ts             Chase camera
+  overlay.ts            2D effects: speed lines, drunk tint, ring arrows
+  terrain.ts            Chunk streaming, meshes and world items
+  heights.ts            Seeded height field: hills, pools, ramps, logs
+  textures.ts           Procedural canvas textures
+  tree.ts               Pine geometry
   scenery.ts            Sky shader, clouds, ridges, weather, sky photos
   car.ts                GLB car loading, garage rig, dog model
   physics.ts            Car physics and run rules (120 Hz step)
   particles.ts          Sprite particle pool
   audio.ts              WebAudio engine and sound effects
   ui.ts                 HUD, toast, loading overlay, option buttons
+  util.ts               Shared math, material and texture helpers
   style.css             UI styles
 vite.config.ts          Vite configuration
 tsconfig.json           TypeScript configuration
