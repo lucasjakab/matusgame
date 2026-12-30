@@ -7,6 +7,9 @@ import { ParticleSystem } from './particles';
 import { World } from './terrain';
 import { Scenery } from './scenery';
 import { CarGarage } from './car';
+import { ChaseCamera } from './camera';
+import { Overlay } from './overlay';
+import { bindInput } from './input';
 import { createPlayer, stepPhysics, type Player, type PhysicsDeps, type PuffFn } from './physics';
 import {
   $, toast, clearToast, renderOptions, renderHud, type Options, type OptionKey,
@@ -42,21 +45,13 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(38, 1, .1, 600);
-const fx = $<HTMLCanvasElement>('fx');
-const g2 = fx.getContext('2d')!;
-let fw = innerWidth, fh = innerHeight, fxDrawn = false;
+const chase = new ChaseCamera();
+const { camera } = chase;
+const overlay = new Overlay();
 const resize = (): void => {
   renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  fw = innerWidth;
-  fh = innerHeight;
-  fx.width = Math.round(fw * dpr);
-  fx.height = Math.round(fh * dpr);
-  g2.setTransform(dpr, 0, 0, dpr, 0, 0);
-  fxDrawn = true;
+  chase.resize();
+  overlay.resize();
 };
 addEventListener('resize', resize);
 resize();
@@ -126,8 +121,7 @@ let best = 0;
 try { best = +(localStorage.getItem('matus-racing-best-' + mode) ?? 0) || 0; } catch { /* ignore */ }
 const keys = { gas: false, brake: false };
 
-let last = performance.now(), acc = 0, fov = 38, dist = 27, T = 0, alt = 0;
-const cam = new THREE.Vector3(8, 10, 27);
+let last = performance.now(), acc = 0, T = 0, alt = 0;
 const P = { x: 0, y: 0, a: 0 };
 
 const points = (): number => player!.bonus + (mode === 'distance' ? Math.floor(player!.dist) : 0);
@@ -253,7 +247,6 @@ renderer.setAnimationLoop(now => {
   T += dt;
   const S = player;
   if (!S) return;
-  let lx: number, ly: number;
   const b = state === 'play' && S.boost > 0;
   if (state === 'play') {
     acc += dt;
@@ -289,36 +282,21 @@ renderer.setAnimationLoop(now => {
   if (state === 'garage') {
     garage.spin += dt * .6;
     garage.rig.rotation.set(0, garage.spin, 0);
-    cam.set(X, Y + 3, camera.aspect < 1 ? 19 : 12);
-    lx = X;
-    ly = Y - .7;
   } else {
     garage.rig.rotation.set(0, 0, A);
-    const air = Math.max(0, Y - world.H(X) - 2);
-    const want = (26 + Math.abs(S.vx) * .2 + Math.min(air, 40) * .9 + (b ? 6 : 0)) * (camera.aspect < 1 ? 1.45 : 1);
-    const kx = Math.min(1, camera.aspect / 1.7);
-    dist += (want - dist) * (1 - Math.exp(-dt * 2.5));
-    const f = 1 - Math.exp(-dt * 6);
-    cam.x += (X + dist * .2 * kx + S.vx * .12 - cam.x) * f;
-    cam.y += (Y + dist * .21 - cam.y) * f;
-    cam.z = dist;
-    lx = cam.x - dist * .07 * kx;
-    ly = cam.y - dist * .2;
   }
-  fov += ((b ? 52 : 38) - fov) * Math.min(1, dt * 5);
   S.punch *= Math.exp(-dt * 7);
-  camera.fov = fov - S.punch * 5;
-  camera.updateProjectionMatrix();
   S.shake *= Math.exp(-dt * 7);
-  const sh = state === 'play' ? S.shake + (b ? .1 : 0) : 0;
-  camera.position.set(cam.x + (Math.random() - .5) * sh, cam.y + (Math.random() - .5) * sh, cam.z);
-  camera.lookAt(lx, ly, 0);
+  chase.follow(dt, {
+    x: X, y: Y, vx: S.vx, air: Math.max(0, Y - world.H(X) - 2), boosting: b, inGarage: state === 'garage',
+  }, S.punch, state === 'play' ? S.shake + (b ? .1 : 0) : 0);
   const sx = Math.round(X * 40) / 40, sy = Math.round(Y * 40) / 40;
   sun.position.set(sx - 9, sy + 24, 13);
   sun.target.position.set(sx + 4, sy, 0);
   alt += (Math.max(0, Y - world.H(X) - 4) - alt) * Math.min(1, dt * 3);
 
   wind.value = T;
+  const { cam, lx, ly, fov } = chase;
   scenery.frameUpdate({ T, dt, cam, lx, ly, fov, alt, camera, state, playerX: S.x, chunks: world.chunks });
   for (const c of world.chunks.values()) {
     for (const o of c.g.children) {
@@ -330,48 +308,14 @@ renderer.setAnimationLoop(now => {
     puff(x, world.H(x) + .1, Math.random() * 5 - 2.5, 0, .6, '#bfe8ff', .35, .22, true);
   }
 
-  if (fxDrawn) {
-    g2.clearRect(0, 0, fw, fh);
-    fxDrawn = false;
-  }
-  if (b) {
-    fxDrawn = true;
-    g2.strokeStyle = '#fff8';
-    g2.lineWidth = 2;
-    for (let i = 0; i < 30; i++) {
-      const x = Math.random() * fw;
-      const y = Math.random() < .5 ? Math.random() * fh * .3 : fh * (.7 + Math.random() * .3);
-      g2.beginPath();
-      g2.moveTo(x, y);
-      g2.lineTo(x + 60 + Math.random() * 140, y);
-      g2.stroke();
-    }
-  }
+  overlay.clear();
+  if (b) overlay.speedLines();
 
   if (state === 'play' && S.drunk > 0) S.drunk -= dt;
   S.daze = S.daze + ((S.drunk > 0 ? 1 : 0) - S.daze) * Math.min(1, dt * 2.5);
   const da = state === 'play' ? S.daze : 0;
-  camera.rotateZ(Math.sin(T * 2.1) * .1 * da);
-  camera.rotateX(Math.sin(T * 1.5) * .035 * da);
-  camera.rotateY(Math.sin(T * 1.1) * .03 * da);
-  camera.fov += Math.sin(T * 3) * 4 * da;
-  camera.updateProjectionMatrix();
-  if (da > .02) {
-    fxDrawn = true;
-    g2.save();
-    g2.globalAlpha = da * .16 * (1 + Math.sin(T * 2.7));
-    g2.fillStyle = '#ffa040';
-    g2.fillRect(0, 0, fw, fh);
-    g2.globalAlpha = da * .55;
-    const r0 = Math.min(fw, fh) * .28, r1 = Math.hypot(fw, fh) * .6;
-    const rg = g2.createRadialGradient(fw / 2, fh / 2, r0, fw / 2, fh / 2, r1);
-    rg.addColorStop(0, 'rgba(20,0,35,0)');
-    rg.addColorStop(1, 'rgba(20,0,35,1)');
-    g2.fillStyle = rg;
-    g2.fillRect(0, 0, fw, fh);
-    g2.restore();
-  }
-  $('hud').style.transform = da > .02 ? `translate(${Math.sin(T * 1.8) * 9 * da}px,${Math.cos(T * 2.3) * 6 * da}px) rotate(${Math.sin(T * 2) * 3 * da}deg)` : '';
+  chase.sway(T, da);
+  overlay.daze(T, da);
 
   renderer.render(scene, camera);
 
@@ -380,26 +324,13 @@ renderer.setAnimationLoop(now => {
       for (const it of c.items) {
         if (!it.ring || !it.o.visible || it.x < X - 5 || it.x > X + 110) continue;
         const v = it.o.position.clone().project(camera);
-        if (v.y < 1) continue;
-        const x = Math.max(30, Math.min(fw - 30, (v.x + 1) / 2 * fw));
-        const y = Math.min(180, fh * .25);
-        fxDrawn = true;
-        g2.strokeStyle = '#ffd22e';
-        g2.lineWidth = 4;
-        g2.beginPath();
-        g2.arc(x, y, 10, 0, 7);
-        g2.stroke();
-        g2.fillStyle = '#fff';
-        g2.textAlign = 'center';
-        g2.font = '16px sans-serif';
-        g2.fillText('↑ ' + it.level + ' m', x, y + 30);
+        if (v.y >= 1) overlay.ringArrow(v.x, it.level!);
       }
     }
   }
 });
 
 // ---- input ----
-const map: Record<string, 'gas' | 'brake'> = { KeyD: 'gas', ArrowRight: 'gas', KeyA: 'brake', ArrowLeft: 'brake' };
 const pause = (): void => {
   if (state === 'play') setState('pause');
   else if (state === 'pause') setState('play');
@@ -408,28 +339,14 @@ const garageScreen = (): void => {
   reset();
   setState('garage');
 };
-addEventListener('keydown', e => {
-  if (map[e.code]) {
-    e.preventDefault();
-    if (state === 'play') keys[map[e.code]] = true;
-    else if (state === 'garage' && !e.repeat) garage.cycle(map[e.code] === 'gas' ? 1 : -1);
-  }
-  if (e.repeat) return;
-  if (e.code === 'KeyP' || e.code === 'Escape') pause();
-  if (e.code === 'KeyR' && state !== 'garage') start();
+bindInput({
+  keys,
+  state: () => state,
+  cycleCar: dir => garage.cycle(dir),
+  pause,
+  restart: start,
+  leave: () => { if (state === 'play') setState('pause'); },
 });
-addEventListener('keyup', e => {
-  if (map[e.code]) keys[map[e.code]] = false;
-});
-addEventListener('blur', () => {
-  if (state === 'play') setState('pause');
-});
-for (const id of ['gas', 'brake'] as const) {
-  const el = $(id);
-  el.onpointerdown = () => { keys[id] = true; };
-  el.onpointerup = el.onpointerleave = el.onpointercancel = () => { keys[id] = false; };
-  el.oncontextmenu = e => e.preventDefault();
-}
 $('play').onclick = start;
 $('menu').onclick = () => {
   if (state === 'over') garageScreen();
