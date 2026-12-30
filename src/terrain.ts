@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { R, TUNE, type Biome, type GameMode } from './config';
-
-export const CH = 40;
-const POOL = 7;
+import { CH, Heights, bump } from './heights';
+import { barkTexture, biomeTextures, logEndTexture, markerTexture, rampTexture, roughnessTexture } from './textures';
+import { treeTiers } from './tree';
+import { mat, pickOf, rand } from './util';
 
 export interface WorldEnv {
   biome: Biome;
@@ -32,25 +33,8 @@ export interface Chunk {
 
 type StripPoint = [number, number, number?];
 
-const bump = (d: number): number =>
-  d <= 0 || d >= 9.5 ? 0 : d < 7 ? 1.8 * (d / 7) ** 2 : 1.8 * (9.5 - d) / 2.5;
-
-const pickOf = <T>(a: T[]): T => a[Math.random() * a.length | 0];
-
-const mat = (o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial =>
-  new THREE.MeshStandardMaterial({ roughness: .95, ...o });
-
-function speck(g: CanvasRenderingContext2D, w: number, h: number, n: number, cols: string[], sw: number, sh: number): void {
-  for (let i = 0; i < n; i++) {
-    g.fillStyle = cols[i % cols.length];
-    g.fillRect(Math.random() * w, Math.random() * h, sw, sh * (.5 + Math.random()));
-  }
-}
-
-export class World {
+export class World extends Heights {
   readonly chunks = new Map<number, Chunk>();
-  seed = 0;
-  pool0 = 230;
 
   private readonly tier: THREE.BufferGeometry[];
   private readonly grass: THREE.MeshStandardMaterial;
@@ -97,45 +81,11 @@ export class World {
     private readonly envMap: THREE.Texture,
     private readonly env: WorldEnv,
   ) {
-    const tex = (w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, repeat = true): THREE.CanvasTexture => {
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      draw(c.getContext('2d')!, w, h);
-      const t = new THREE.CanvasTexture(c);
-      t.colorSpace = THREE.SRGBColorSpace;
-      if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.anisotropy = maxAniso;
-      return t;
-    };
-
-    this.barkT = tex(1024, 1024, g => {
-      g.scale(8, 8);
-      const w = 128, h = 128;
-      g.fillStyle = '#6b432a';
-      g.fillRect(0, 0, w, h);
-      speck(g, w, h, 500, ['#4a2c1b', '#86573a', '#35200f'], 4, 18);
-    });
+    super();
+    this.barkT = barkTexture(maxAniso);
     this.bark = mat({ map: this.barkT, bumpMap: this.barkT, bumpScale: 2 });
-    this.endM = mat({
-      map: tex(128, 128, g => {
-        g.fillStyle = '#c89562';
-        g.fillRect(0, 0, 128, 128);
-        g.strokeStyle = '#8a5a32';
-        g.lineWidth = 4;
-        for (let r = 8; r < 70; r += 12) {
-          g.beginPath();
-          g.arc(64, 64, r, 0, 7);
-          g.stroke();
-        }
-      }, false),
-    });
-    this.roughT = tex(1024, 1024, g => {
-      g.fillStyle = '#ddd';
-      g.fillRect(0, 0, 1024, 1024);
-      speck(g, 1024, 1024, 9000, ['#fff', '#aaa'], 5, 5);
-    });
-    this.roughT.colorSpace = THREE.NoColorSpace;
+    this.endM = mat({ map: logEndTexture(maxAniso) });
+    this.roughT = roughnessTexture(maxAniso);
     this.bark.roughnessMap = this.roughT;
 
     this.grass = mat({});
@@ -143,23 +93,7 @@ export class World {
     this.rock = mat({ bumpScale: 4 });
     this.fringe = mat({ alphaTest: .5, side: THREE.DoubleSide });
 
-    this.tier = [2, 1.8, 1.55, 1.3, 1.05, .8, .55].map(r => {
-      const g = new THREE.ConeGeometry(r, r * 1.1, 48, 6, true);
-      const p = g.attributes.position;
-      const col: number[] = [];
-      for (let i = 0; i < p.count; i++) {
-        const y = p.getY(i);
-        const t = .5 - y / (r * 1.1);
-        const q = Math.abs(Math.sin(Math.atan2(p.getZ(i), p.getX(i)) * 6));
-        const k = (.72 + .28 * t) * (1 + .26 * q * t * t);
-        p.setXYZ(i, p.getX(i) * k, y - .22 * r * q * t * t * t, p.getZ(i) * k);
-        const v = .35 + .95 * t ** 1.6 + .25 * q * t;
-        col.push(v, v, v * .92);
-      }
-      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      g.computeVertexNormals();
-      return g;
-    });
+    this.tier = treeTiers();
     this.greens = [0, 1, 2].map(() => mat({ vertexColors: true, side: THREE.DoubleSide }));
     this.snowM = mat({ color: '#f4faff', side: THREE.DoubleSide });
     this.trunkG = new THREE.CylinderGeometry(.24, .42, 3, 10);
@@ -190,16 +124,7 @@ export class World {
     this.ringM = mat({ color: '#ffd22e', emissive: '#ff9a00', emissiveIntensity: .9, fog: false, metalness: .4, roughness: .3 });
     this.picG = new THREE.PlaneGeometry(1, 1);
 
-    this.rampM = mat({
-      side: THREE.DoubleSide,
-      map: tex(128, 128, g => {
-        g.fillStyle = '#c4833f';
-        g.fillRect(0, 0, 128, 128);
-        speck(g, 128, 128, 300, ['#a5662c', '#dc9d57'], 12, 3);
-        g.fillStyle = '#5a3416';
-        for (let x = 0; x < 128; x += 32) g.fillRect(x, 0, 4, 128);
-      }),
-    });
+    this.rampM = mat({ side: THREE.DoubleSide, map: rampTexture(maxAniso) });
     this.lipG = new THREE.BoxGeometry(.35, .18, 4.9);
     this.lipM = mat({ color: '#ffd21f', emissive: '#6a4a00' });
 
@@ -225,89 +150,12 @@ export class World {
     this.postG = new THREE.BoxGeometry(.18, 1.1, .18);
   }
 
-  private rand(n: number): number {
-    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-    return s - Math.floor(s);
-  }
-
-  private textures(b: Biome) {
-    const tex = (w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, repeat = true): THREE.CanvasTexture => {
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      draw(c.getContext('2d')!, w, h);
-      const t = new THREE.CanvasTexture(c);
-      t.colorSpace = THREE.SRGBColorSpace;
-      if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.anisotropy = this.maxAniso;
-      return t;
-    };
-    return {
-      grass: tex(1024, 1024, g => {
-        g.scale(2, 2);
-        const w = 512, h = 512;
-        g.fillStyle = b.grass;
-        g.fillRect(0, 0, w, h);
-        g.lineWidth = 2;
-        for (let i = 0; i < 5000; i++) {
-          const x = Math.random() * w, y = Math.random() * h;
-          g.strokeStyle = pickOf(b.blades);
-          g.beginPath();
-          g.moveTo(x, y);
-          g.quadraticCurveTo(x + 2, y - 6, x + Math.random() * 10 - 5, y - 6 - Math.random() * 10);
-          g.stroke();
-        }
-        speck(g, w, h, 70, b.snow ? ['#fff', '#9fd8ff'] : ['#fff6a0', '#fff'], 3, 2);
-      }),
-      soil: tex(1024, 1024, g => {
-        g.scale(2, 2);
-        const w = 512, h = 512;
-        g.fillStyle = b.soil;
-        g.fillRect(0, 0, w, h);
-        for (let y = 0; y < h; y += 64) {
-          g.fillStyle = b.bands[y / 64 % 2 | 0];
-          g.beginPath();
-          for (let x = 0; x <= w; x += 32) g.lineTo(x, y + (x % w ? Math.random() * 22 : 8));
-          g.lineTo(w, y + 38);
-          g.lineTo(0, y + 38);
-          g.fill();
-        }
-        speck(g, w, h, 5000, [...b.bands, '#0003'], 3, 3);
-        for (let i = 0; i < 130; i++) {
-          const x = Math.random() * w, y = Math.random() * h, r = 2 + Math.random() * 9;
-          for (const [c, o, k] of [['#0006', 2, 1], [pickOf(b.stones), 0, 1], ['#fff3', -r * .3, .45]] as [string, number, number][]) {
-            g.fillStyle = c;
-            g.beginPath();
-            g.ellipse(x + o, y + o, r * k, r * .7 * k, 0, 0, 7);
-            g.fill();
-          }
-        }
-        g.strokeStyle = '#0007';
-        for (let i = 0; i < 45; i++) {
-          let x = Math.random() * w, y = Math.random() * h;
-          g.beginPath();
-          g.moveTo(x, y);
-          for (let k = 0; k < 4; k++) g.lineTo(x += Math.random() * 26 - 13, y += Math.random() * 20);
-          g.stroke();
-        }
-      }),
-      fringe: tex(256, 64, (g, w) => {
-        g.fillStyle = b.grass;
-        g.fillRect(0, 0, w, 9);
-        for (let x = 0; x < w; x += 4) {
-          g.fillStyle = pickOf(b.blades);
-          g.beginPath();
-          g.moveTo(x - 3, 0);
-          g.lineTo(x + 7, 0);
-          g.lineTo(x + Math.random() * 9 - 2, 14 + Math.random() * (b.snow ? 30 : 50));
-          g.fill();
-        }
-      }),
-    };
+  protected get mode(): GameMode {
+    return this.env.mode;
   }
 
   applyBiome(b: Biome): void {
-    const t = b.t ??= this.textures(b);
+    const t = b.t ??= biomeTextures(b, this.maxAniso);
     this.grass.map = this.lip.map = t.grass;
     this.lip.color.set(b.lip);
     this.rock.map = this.rock.bumpMap = t.soil;
@@ -315,68 +163,6 @@ export class World {
     this.greens.forEach((m, i) => m.color.set(b.tree[i]));
     this.rock.roughnessMap = this.grass.roughnessMap = this.roughT;
     this.grass.bumpMap = this.lip.bumpMap = t.grass;
-  }
-
-  private vn(x: number): number {
-    const i = Math.floor(x), f = x - i;
-    const a = this.rand(i + this.seed), b = this.rand(i + 1 + this.seed);
-    return (a + (b - a) * f * f * (3 - 2 * f)) * 2 - 1;
-  }
-
-  private steep(x: number): number {
-    const m = Math.min(1, Math.max(0, (this.vn(x / 90 + 300) - .2) * 2));
-    return m * m * (3 - 2 * m) * TUNE.steep * this.vn(x / 14 + 700);
-  }
-
-  H0(x: number): number {
-    const d = Math.max(0, x - 18);
-    const a = Math.min(1, d / 35) * (this.env.mode === 'distance' ? TUNE.distanceHill : 1 + Math.min(d / 900, .7)) * TUNE.hill;
-    return a * (3.2 * this.vn(x / 36) + 1.3 * this.vn(x / 16 + 57) + .45 * this.vn(x / 8 + 131))
-      + Math.max(0, -14 - x) * 1.2
-      + this.steep(x) * Math.min(1, d / 60);
-  }
-
-  site(x: number): number | null {
-    const k = Math.round((x - this.pool0) / 260);
-    return k < 0 ? null : this.pool0 + k * 260;
-  }
-
-  width(x: number): number {
-    const k = Math.round((x - this.pool0) / 260);
-    const r = this.rand(k * 13.7 + this.seed + 5);
-    return POOL * (r < .5 ? 1 : r < .8 ? 2 : 5 + this.rand(k * 3.1 + this.seed));
-  }
-
-  inPool(x: number, pad = 0): boolean {
-    const s = this.site(x);
-    return s !== null && Math.abs(x - s) < this.width(x) / 2 + pad;
-  }
-
-  H(x: number): number {
-    let y = this.H0(x);
-    const w = this.site(x);
-    if (w === null) return y;
-    const W = this.width(x), d = x - w, a = Math.abs(d);
-    const flat = W / 2 + (W > 20 ? 45 : 16);
-    if (a > flat + 20) return y;
-    const t = Math.max(0, (a - flat) / 20);
-    y += (this.H0(w) - y) * (1 - t * t * (3 - 2 * t));
-    if (d > -W / 2 - 10 && d <= -W / 2) y += 1.6 * ((d + W / 2 + 10) / 10) ** 2;
-    if (a < W / 2) y -= 3.5 * Math.min(1, W / 2 - a);
-    return y;
-  }
-
-  ground(x: number): number {
-    let y = this.H(x);
-    const c = this.chunks.get(Math.floor(x / CH));
-    if (c?.ramp !== undefined) y += bump(x - c.ramp);
-    if (c) {
-      for (const l of c.logs) {
-        const d = x - l.x;
-        if (Math.abs(d) < .45) y = Math.max(y, l.y + Math.sqrt(.2025 - d * d));
-      }
-    }
-    return y;
   }
 
   private strip(x0: number, a: StripPoint, b: StripPoint, m: THREE.Material, su = 6, sv = 6, flat = false): THREE.Mesh {
@@ -459,10 +245,10 @@ export class World {
     if (mode === 'trick' && i > 1) {
       for (let j = 0; j < 2; j++) {
         const q = i * 7.7 + j * 91 + this.seed;
-        if (this.rand(q) >= .75) continue;
-        const u = this.rand(q + 1), k = u < .6 ? 1 : u < .82 ? 1.5 : u < .96 ? 2 : 2.5;
-        const r = 3.4 * k, level = this.rand(q + 2) < .35 ? r + 5 + this.rand(q + 3) * 14 : 50 + 10 * (this.rand(q + 3) * 5 | 0);
-        const x = x0 + 4 + j * 20 + this.rand(q + 4) * 12;
+        if (rand(q) >= .75) continue;
+        const u = rand(q + 1), k = u < .6 ? 1 : u < .82 ? 1.5 : u < .96 ? 2 : 2.5;
+        const r = 3.4 * k, level = rand(q + 2) < .35 ? r + 5 + rand(q + 3) * 14 : 50 + 10 * (rand(q + 3) * 5 | 0);
+        const x = x0 + 4 + j * 20 + rand(q + 4) * 12;
         const o = this.add(g, this.ringG, this.ringM, x, this.H(x) + level, 0);
         o.castShadow = false;
         o.scale.setScalar(k);
@@ -470,22 +256,22 @@ export class World {
       }
     }
     for (let n = Math.max(1, Math.ceil((x0 + 200) / 350)); options.sky && n * 350 - 200 < x0 + CH; n++) {
-      const x = n * 350 - 200 + this.rand(n * 5.7 + this.seed) * 40 - 20;
+      const x = n * 350 - 200 + rand(n * 5.7 + this.seed) * 40 - 20;
       const m = new THREE.Mesh(this.picG);
       m.visible = false;
       m.renderOrder = 5;
-      const h = 11 + this.rand(n * 3.3 + this.seed) * 29;
+      const h = 11 + rand(n * 3.3 + this.seed) * 29;
       m.position.set(x, this.H(x) + h, -1.2);
       m.userData.big = h > 24;
       m.userData.slot = n;
       g.add(m);
       (c.pics ??= []).push(m);
     }
-    if (i > 2 && !c.logs.length && !this.inPool(x0 + 20, 60) && this.rand(i * 6.1 + this.seed) < .3) {
-      c.ramp = x0 + 10 + this.rand(i + this.seed + 7) * 6;
+    if (i > 2 && !c.logs.length && !this.inPool(x0 + 20, 60) && rand(i * 6.1 + this.seed) < .3) {
+      c.ramp = x0 + 10 + rand(i + this.seed + 7) * 6;
       this.rampMesh(c.ramp, g);
     }
-    if (options.drunk && i > 3 && !this.inPool(x0 + 28, 6) && this.rand(i * 8.9 + this.seed) < .07) {
+    if (options.drunk && i > 3 && !this.inPool(x0 + 28, 6) && rand(i * 8.9 + this.seed) < .07) {
       const x = x0 + 28;
       this.bottleM ??= new THREE.MeshStandardMaterial({
         color: '#7a3f10', roughness: .12, metalness: .35, emissive: '#2c1300', envMap: this.envMap,
@@ -504,17 +290,7 @@ export class World {
       b.position.set(x, y + .15, 0);
       g.add(a, b);
       a.userData.own = b.userData.own = true;
-      const cv = document.createElement('canvas');
-      cv.width = 256; cv.height = 96;
-      const q = cv.getContext('2d')!;
-      q.fillStyle = '#d9361f';
-      q.fillRect(0, 0, 256, 96);
-      q.fillStyle = '#fff';
-      q.font = '56px "Lilita One",sans-serif';
-      q.textAlign = 'center';
-      q.fillText(x + 'm', 128, 68);
-      const t = new THREE.CanvasTexture(cv);
-      t.colorSpace = THREE.SRGBColorSpace;
+      const t = markerTexture(x + 'm');
       const l = new THREE.SpriteMaterial({ map: t, fog: false });
       // Marker materials are unique per chunk, so drop() has to free them.
       (c.owned ??= []).push(m, l, t);
@@ -568,7 +344,7 @@ export class World {
     }
     if (B.snow) {
       for (let k = 0; k < 5; k++) {
-        const x = x0 + this.rand(i * 4.4 + k + this.seed) * CH;
+        const x = x0 + rand(i * 4.4 + k + this.seed) * CH;
         if (!this.inPool(x, 3)) this.add(g, this.driftG, this.snowM, x, this.H(x) - .1, -2.5).scale.set(1.8, .45, .7);
       }
     }
@@ -588,11 +364,11 @@ export class World {
       this.strip(x0, [-3, -3.1], [0, -3], this.lip),
     );
     for (let k = 0; k < 5; k++) {
-      const x = x0 + k * 8 + this.rand(i + k * 31 + this.seed) * 6;
-      if (this.rand(i * 9 + k + this.seed) < .45 || this.inPool(x, 3) || Math.abs(x) < 13 || Math.abs(x - Math.round(x / 400) * 400) < 5) continue;
+      const x = x0 + k * 8 + rand(i + k * 31 + this.seed) * 6;
+      if (rand(i * 9 + k + this.seed) < .45 || this.inPool(x, 3) || Math.abs(x) < 13 || Math.abs(x - Math.round(x / 400) * 400) < 5) continue;
       const t = this.tree(i + k + 3000);
       t.position.set(x, this.H(x) - .03, -2.5);
-      t.scale.setScalar(.6 + this.rand(i * 3 + k) * .6);
+      t.scale.setScalar(.6 + rand(i * 3 + k) * .6);
       g.add(t);
     }
     const w = this.site(x0 + 20);
@@ -603,8 +379,8 @@ export class World {
         o.scale.x = this.width(w);
       }
     }
-    if (i > 1 && this.rand(i * 5.3 + this.seed) < .4 && !this.inPool(x0 + 20, 45)) {
-      const s = x0 + 8 + this.rand(i + this.seed) * 18;
+    if (i > 1 && rand(i * 5.3 + this.seed) < .4 && !this.inPool(x0 + 20, 45)) {
+      const s = x0 + 8 + rand(i + this.seed) * 18;
       for (let k = 0; k < 4; k++) {
         const x = s + k * 1.7, y = this.H(x) - .18;
         c.logs.push({ x, y });
