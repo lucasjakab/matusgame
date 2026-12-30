@@ -123,6 +123,7 @@ const keys = { gas: false, brake: false };
 
 let last = performance.now(), acc = 0, T = 0, alt = 0;
 const P = { x: 0, y: 0, a: 0 };
+const ndc = new THREE.Vector3();
 
 const points = (): number => player!.bonus + (mode === 'distance' ? Math.floor(player!.dist) : 0);
 
@@ -323,8 +324,8 @@ renderer.setAnimationLoop(now => {
     for (const c of world.chunks.values()) {
       for (const it of c.items) {
         if (!it.ring || !it.o.visible || it.x < X - 5 || it.x > X + 110) continue;
-        const v = it.o.position.clone().project(camera);
-        if (v.y >= 1) overlay.ringArrow(v.x, it.level!);
+        ndc.copy(it.o.position).project(camera);
+        if (ndc.y >= 1) overlay.ringArrow(ndc.x, it.level!);
       }
     }
   }

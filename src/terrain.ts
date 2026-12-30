@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { R, TUNE, type Biome, type GameMode } from './config';
 import { CH, Heights, bump } from './heights';
 import { barkTexture, biomeTextures, logEndTexture, markerTexture, rampTexture, roughnessTexture } from './textures';
-import { treeTiers } from './tree';
+import { pineGeometry } from './tree';
 import { mat, pickOf, rand } from './util';
 
 export interface WorldEnv {
@@ -36,7 +36,7 @@ type StripPoint = [number, number, number?];
 export class World extends Heights {
   readonly chunks = new Map<number, Chunk>();
 
-  private readonly tier: THREE.BufferGeometry[];
+  private readonly pine: ReturnType<typeof pineGeometry>;
   private readonly grass: THREE.MeshStandardMaterial;
   private readonly lip: THREE.MeshStandardMaterial;
   private readonly rock: THREE.MeshStandardMaterial;
@@ -93,7 +93,7 @@ export class World extends Heights {
     this.rock = mat({ bumpScale: 4 });
     this.fringe = mat({ alphaTest: .5, side: THREE.DoubleSide });
 
-    this.tier = treeTiers();
+    this.pine = pineGeometry();
     this.greens = [0, 1, 2].map(() => mat({ vertexColors: true, side: THREE.DoubleSide }));
     this.snowM = mat({ color: '#f4faff', side: THREE.DoubleSide });
     this.trunkG = new THREE.CylinderGeometry(.24, .42, 3, 10);
@@ -203,16 +203,8 @@ export class World extends Heights {
     const t = new THREE.Group();
     t.userData.sway = n;
     this.add(t, this.trunkG, this.trunkM, 0, 1.35, 0);
-    this.tier.forEach((q, j) => {
-      const y = 3 + j * .52;
-      this.add(t, q, this.greens[n % 3], 0, y, 0).rotation.y = j;
-      if (this.env.biome.snow) {
-        const radius = (q as THREE.ConeGeometry).parameters.radius;
-        const c = this.add(t, q, this.snowM, 0, y + radius * .22, 0);
-        c.scale.setScalar(.7);
-        c.rotation.y = j;
-      }
-    });
+    this.add(t, this.pine.foliage, this.greens[n % 3], 0, 0, 0);
+    if (this.env.biome.snow) this.add(t, this.pine.snow, this.snowM, 0, 0, 0);
     return t;
   }
 

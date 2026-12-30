@@ -44,7 +44,6 @@ export class ChaseCamera {
     }
     this.fov += ((t.boosting ? 52 : 38) - this.fov) * Math.min(1, dt * 5);
     camera.fov = this.fov - punch * 5;
-    camera.updateProjectionMatrix();
     camera.position.set(cam.x + (Math.random() - .5) * shake, cam.y + (Math.random() - .5) * shake, cam.z);
     camera.lookAt(this.lx, this.ly, 0);
   }

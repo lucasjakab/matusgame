@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /** Foliage cones of a pine, widest first. */
-export function treeTiers(): THREE.BufferGeometry[] {
+function treeTiers(): THREE.ConeGeometry[] {
     return [2, 1.8, 1.55, 1.3, 1.05, .8, .55].map(r => {
       const g = new THREE.ConeGeometry(r, r * 1.1, 48, 6, true);
       const p = g.attributes.position;
@@ -19,4 +20,17 @@ export function treeTiers(): THREE.BufferGeometry[] {
       g.computeVertexNormals();
       return g;
     });
+}
+
+/** All tiers merged into one mesh for foliage and one for snow caps, to save draw calls. */
+export function pineGeometry(): { foliage: THREE.BufferGeometry; snow: THREE.BufferGeometry } {
+  const tiers = treeTiers();
+  const stack = (scale: number, lift: (radius: number) => number): THREE.BufferGeometry =>
+    mergeGeometries(tiers.map((g, j) => g.clone()
+      .scale(scale, scale, scale)
+      .rotateY(j)
+      .translate(0, 3 + j * .52 + lift(g.parameters.radius), 0)));
+  const merged = { foliage: stack(1, () => 0), snow: stack(.7, r => r * .22) };
+  for (const g of tiers) g.dispose();
+  return merged;
 }
