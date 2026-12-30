@@ -27,6 +27,7 @@ export interface Chunk {
   items: WorldItem[];
   pics?: THREE.Mesh[];
   ramp?: number;
+  owned?: { dispose(): void }[];
 }
 
 type StripPoint = [number, number, number?];
@@ -75,6 +76,7 @@ export class World {
   private readonly canRed: THREE.MeshStandardMaterial;
   private readonly canBlue: THREE.MeshStandardMaterial;
   private readonly boxG: THREE.BoxGeometry;
+  private readonly handleG: THREE.BoxGeometry;
   private readonly capG: THREE.CylinderGeometry;
   private readonly rampM: THREE.MeshStandardMaterial;
   private readonly lipG: THREE.BoxGeometry;
@@ -183,6 +185,7 @@ export class World {
     this.canRed = mat({ color: '#e03524', roughness: .4 });
     this.canBlue = mat({ color: '#1ea7ff', emissive: '#0a5aa0' });
     this.boxG = new THREE.BoxGeometry(.8, 1, .45);
+    this.handleG = new THREE.BoxGeometry(.45, .2, .15);
     this.capG = new THREE.CylinderGeometry(.35, .35, 1.1, 12);
 
     this.ringG = new THREE.TorusGeometry(2.5, .4, 12, 48);
@@ -502,6 +505,7 @@ export class World {
       a.position.set(x, y + 107, -3);
       b.position.set(x, y + .15, 0);
       g.add(a, b);
+      a.userData.own = b.userData.own = true;
       const cv = document.createElement('canvas');
       cv.width = 256; cv.height = 96;
       const q = cv.getContext('2d')!;
@@ -514,6 +518,8 @@ export class World {
       const t = new THREE.CanvasTexture(cv);
       t.colorSpace = THREE.SRGBColorSpace;
       const l = new THREE.SpriteMaterial({ map: t, fog: false });
+      // Marker materials are unique per chunk, so drop() has to free them.
+      (c.owned ??= []).push(m, l, t);
       for (const h of [7, 30, 60, 90]) {
         const n = new THREE.Sprite(l);
         n.scale.set(6, 2.25, 1);
@@ -613,7 +619,7 @@ export class World {
       const x = x0 + 32;
       const o = this.add(g, this.boxG, this.canRed, x, this.H(x) + 1.3, 0);
       c.items.push({ x, fuel: true, o });
-      this.add(o, new THREE.BoxGeometry(.45, .2, .15), this.trunkM, 0, .6, 0);
+      this.add(o, this.handleG, this.trunkM, 0, .6, 0);
     }
     if (i % (mode === 'trick' ? TUNE.boostEveryTrick : TUNE.boostEveryDistance) === 1 && !this.inPool(x0 + 4, 6)) {
       const x = x0 + 4;
@@ -634,6 +640,7 @@ export class World {
       if (m.userData.own) m.geometry.dispose();
       if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).dispose();
     });
+    for (const r of c.owned ?? []) r.dispose();
     this.chunks.delete(i);
   }
 
