@@ -20,29 +20,6 @@ try {
   }
 } catch { /* storage unavailable */ }
 
-// ---- menu button functionality ----
-function toggleMenu(): void {
-  if (state === 'garage') {
-    // If we're in garage, we can't go to pause - just return
-    return;
-  } else if (state === 'pause') {
-    // If we're in pause, return to game
-    setState('play');
-  } else if (state === 'play') {
-    // If we're in play, go to pause menu
-    setState('pause');
-  } else if (state === 'over') {
-    // If we're in game over, go to garage
-    setState('garage');
-  }
-}
-
-// Add event listener for menu button
-const menuButton = $('menu');
-if (menuButton) {
-  menuButton.addEventListener('click', toggleMenu);
-}
-
 let biomeKey: BiomeKey = 'summer';
 try { if (localStorage.getItem('matus-racing-biome') === 'winter') biomeKey = 'winter'; } catch { /* ignore */ }
 let B: Biome = BIOMES[biomeKey];
@@ -456,6 +433,10 @@ for (const id of ['gas', 'brake'] as const) {
   el.oncontextmenu = e => e.preventDefault();
 }
 $('play').onclick = start;
+$('menu').onclick = () => {
+  if (state === 'over') garageScreen();
+  else pause();
+};
 $('prev').onclick = () => garage.cycle(-1);
 $('next').onclick = () => garage.cycle(1);
 $('pb').onclick = $('resume').onclick = pause;
