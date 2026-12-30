@@ -5,11 +5,6 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     target: 'es2022',
-    rollupOptions: {
-      input: {
-        main: 'src/main.ts'
-      }
-    }
   },
   server: {
     host: '127.0.0.1',
