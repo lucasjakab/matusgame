@@ -27,7 +27,6 @@ export interface Biome {
   snow?: boolean;
   ridge: [string, string, string, string];
   rim: string;
-  sky: [string, string];
   fog: string;
   grass: string;
   blades: string[];
@@ -37,7 +36,6 @@ export interface Biome {
   lip: string;
   dust: string[];
   tree: [string, string, string];
-  hills: [string, string, string];
   t?: BiomeTextures;
 }
 
@@ -83,7 +81,6 @@ export const BIOMES: Record<BiomeKey, Biome> = {
   summer: {
     ridge: ['#4c7f45', '#5f9069', '#7ba394', '#93b0c4'],
     rim: '#ffc36a',
-    sky: ['#6fb4e0', '#e4f2cc'],
     fog: '#c2dcc0',
     grass: '#6fb522',
     blades: ['#8fd62e', '#5a9a1c', '#b4ec4a', '#4f8a18'],
@@ -93,13 +90,11 @@ export const BIOMES: Record<BiomeKey, Biome> = {
     lip: '#c4e090',
     dust: ['#8a5a30', '#9fc44a'],
     tree: ['#4f9a34', '#6cb040', '#37803a'],
-    hills: ['#9fc4b0', '#7aa884', '#57885c'],
   },
   winter: {
     snow: true,
     ridge: ['#c4d6ea', '#a9c1da', '#8ba6c8', '#7c8fba'],
     rim: '#ffc3ae',
-    sky: ['#6f9fce', '#e4f1fb'],
     fog: '#cfe0ee',
     grass: '#e6f1fb',
     blades: ['#ffffff', '#cfe2f5', '#f5fbff', '#bcd6ee'],
@@ -109,7 +104,6 @@ export const BIOMES: Record<BiomeKey, Biome> = {
     lip: '#ffffff',
     dust: ['#ffffff', '#cfe4f7'],
     tree: ['#3c6e5c', '#4d7f6c', '#2f5c50'],
-    hills: ['#b9cfe2', '#97b4cf', '#7698b8'],
   },
 };
 

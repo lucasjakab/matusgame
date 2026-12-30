@@ -68,7 +68,6 @@ export class World {
   private readonly waterM: THREE.ShaderMaterial;
   private readonly waterG: THREE.BufferGeometry;
   private readonly waterF: THREE.BufferGeometry;
-  private readonly grassGeo: THREE.PlaneGeometry;
   private readonly ringG: THREE.TorusGeometry;
   private readonly ringM: THREE.MeshStandardMaterial;
   private readonly picG: THREE.PlaneGeometry;
@@ -179,7 +178,6 @@ export class World {
     });
     this.waterG = new THREE.PlaneGeometry(1, 6.35, 160, 6).rotateX(-R);
     this.waterF = new THREE.PlaneGeometry(1, 2.7);
-    this.grassGeo = new THREE.PlaneGeometry(1, 1);
 
     this.logG = new THREE.CylinderGeometry(.45, .45, 4.8, 14);
     this.canRed = mat({ color: '#e03524', roughness: .4 });
@@ -415,7 +413,7 @@ export class World {
     return o;
   }
 
-  private tree(n: number, _turn: number): THREE.Group {
+  private tree(n: number): THREE.Group {
     const t = new THREE.Group();
     t.userData.sway = n;
     this.add(t, this.trunkG, this.trunkM, 0, 1.35, 0);
@@ -457,7 +455,7 @@ export class World {
 
   private decorate(i: number, c: Chunk, g: THREE.Group): void {
     const x0 = i * CH;
-    const { mode, options, biome } = this.env;
+    const { mode, options } = this.env;
     if (mode === 'trick' && i > 1) {
       for (let j = 0; j < 2; j++) {
         const q = i * 7.7 + j * 91 + this.seed;
@@ -544,12 +542,11 @@ export class World {
       d.position.set(x, this.H(x) - .1, -1.9);
       d.rotation.y = TUNE.dogYaw;
       g.add(d);
-      const t = this.tree(i, 0);
+      const t = this.tree(i);
       t.position.set(x - 3.8, this.H(x - 3.8) - .03, -2.5);
       t.scale.setScalar(.7);
       g.add(t);
     }
-    void biome;
   }
 
   private turf(x0: number, g: THREE.Group, i: number): void {
@@ -593,7 +590,7 @@ export class World {
     for (let k = 0; k < 5; k++) {
       const x = x0 + k * 8 + this.rand(i + k * 31 + this.seed) * 6;
       if (this.rand(i * 9 + k + this.seed) < .45 || this.inPool(x, 3) || Math.abs(x) < 13 || Math.abs(x - Math.round(x / 400) * 400) < 5) continue;
-      const t = this.tree(i + k + 3000, i);
+      const t = this.tree(i + k + 3000);
       t.position.set(x, this.H(x) - .03, -2.5);
       t.scale.setScalar(.6 + this.rand(i * 3 + k) * .6);
       g.add(t);
@@ -658,6 +655,6 @@ export class World {
   }
 
   spawnTree(n: number): THREE.Group {
-    return this.tree(n, 0);
+    return this.tree(n);
   }
 }

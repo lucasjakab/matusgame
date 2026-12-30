@@ -129,7 +129,6 @@ const keys = { gas: false, brake: false };
 let last = performance.now(), acc = 0, fov = 38, dist = 27, T = 0, alt = 0;
 const cam = new THREE.Vector3(8, 10, 27);
 const P = { x: 0, y: 0, a: 0 };
-const mod = (v: number, m: number): number => (v % m + m) % m;
 
 const points = (): number => player!.bonus + (mode === 'distance' ? Math.floor(player!.dist) : 0);
 

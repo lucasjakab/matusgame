@@ -71,8 +71,8 @@ export class Scenery {
   constructor(
     private readonly scene: THREE.Scene,
     private readonly maxAniso: number,
-    private readonly wind: { value: number },
-    private readonly dot: THREE.Texture,
+    wind: { value: number },
+    dot: THREE.Texture,
     private readonly sun: THREE.DirectionalLight,
     windBiome: BiomeKey,
     biome: Biome,

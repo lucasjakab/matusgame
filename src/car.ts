@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { CARS, TUNE, type CarSpec } from './config';
+import { CARS, type CarSpec } from './config';
 import { $, toast, showLoading, hideLoading, setLoadingText } from './ui';
 
 function disposeHolder(holder: THREE.Group, keep?: THREE.Texture): void {
@@ -172,9 +172,5 @@ export class CarGarage {
 
   cycle(dir: number): void {
     void this.pick(this.sel + dir);
-  }
-
-  dogYaw(): number {
-    return TUNE.dogYaw;
   }
 }
